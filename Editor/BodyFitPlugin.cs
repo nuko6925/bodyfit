@@ -460,7 +460,22 @@ namespace Hinata.BodyFit.Editor
 
             int n = 0, ns = 0; float max = 0f; string maxName = "";
             var scaled = new List<string>();
-            int pairCount = 0, nAdj = 0, nRot = 0, nHand = 0;
+            int pairCount = 0, nAdj = 0, nRot = 0, nHand = 0, nArm = 0;
+            float maxArm = 0f;
+            // 腕の関節の並び (肩 → 上腕 → 前腕 → 手)
+            var armNext = new Dictionary<Transform, Transform>();
+            if (animator != null && animator.isHuman)
+                foreach (var (a0, a1) in new[]
+                {
+                    (HumanBodyBones.LeftShoulder, HumanBodyBones.LeftUpperArm), (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm),
+                    (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand),
+                    (HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm), (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm),
+                    (HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand),
+                })
+                {
+                    var t0 = animator.GetBoneTransform(a0); var t1 = animator.GetBoneTransform(a1);
+                    if (t0 != null && t1 != null) armNext[t0] = t1;
+                }
             var handLog = new List<string>();
             var hands = new HashSet<Transform>();
             if (animator != null && animator.isHuman)
@@ -510,6 +525,9 @@ namespace Hinata.BodyFit.Editor
                     if (!childrenOf.TryGetValue(m1.parent, out var l1)) childrenOf[m1.parent] = l1 = new List<(Transform, Transform)>();
                     l1.Add((m1, b1));
                 }
+                // アバターのボーン → 対応する衣装のボーン (腕の向き合わせで、決まった子 (上腕なら前腕) を引くため)
+                var mergeOf = new Dictionary<Transform, Transform>();
+                foreach (var (b1, m1) in pairs) if (b1 != null && m1 != null && !mergeOf.ContainsKey(b1)) mergeOf[b1] = m1;
                 var childPair = new Dictionary<Transform, (Transform merge, Transform bas)>();
                 var childCount = new Dictionary<Transform, int>();
                 foreach (var (b1, m1) in pairs)
@@ -576,6 +594,22 @@ namespace Hinata.BodyFit.Editor
                         if (d > max) { max = d; maxName = mergeBone.name; }
                     }
 
+                    // 腕の向き (T ポーズ / A ポーズの違い): 肩・上腕・前腕を、次の関節の方向がアバターと同じになるよう回す。
+                    // 位置だけ合わせると、肘や手首は下がるのに袖は横向きのまま残り、肘で折れ曲がる
+                    if (fitter.alignArmPose && armNext.TryGetValue(baseBone, out var nextBase) &&
+                        mergeOf.TryGetValue(nextBase, out var nextMerge) && nextMerge.IsChildOf(mergeBone))
+                    {
+                        var from = nextMerge.position - mergeBone.position;
+                        var to = nextBase.position - baseBone.position;
+                        if (from.sqrMagnitude > 1e-10f && to.sqrMagnitude > 1e-10f && Vector3.Angle(from, to) > 0.5f)
+                        {
+                            float ang = Vector3.Angle(from, to);
+                            mergeBone.rotation = Quaternion.FromToRotation(from, to) * mergeBone.rotation;
+                            nArm++;
+                            if (ang > maxArm) maxArm = ang;
+                        }
+                    }
+
                     // 指の骨の向き: 子が 1 本だけの骨を、子の方向がアバターと同じになるよう回す
                     if (UnderHandOrFoot(baseBone) &&
                         childCount.TryGetValue(mergeBone, out int nc) && nc == 1 &&
@@ -598,6 +632,7 @@ namespace Hinata.BodyFit.Editor
                              : $"  関節合わせ: 位置のずれなし (対応 {pairCount} 組)");
             if (ns > 0) msg += $"\n  関節合わせ: {ns} ボーンのスケールをアバターに合わせた" + (verbose ? $" ({string.Join(", ", scaled)})" : "");
             if (nAdj > 0) msg += $"\n  関節合わせ: {nAdj} ボーンにアバターと同じ Scale Adjuster を追加" + (verbose ? $" ({string.Join(", ", adjusted)})" : "");
+            if (nArm > 0) msg += $"\n  関節合わせ: 腕 {nArm} ボーンの向きをアバターに合わせた (最大 {maxArm:0.0}°)";
             if (nRot > 0) msg += $"\n  関節合わせ: 指など {nRot} ボーンの向きをアバターに合わせた";
             if (nHand > 0) msg += $"\n  関節合わせ: 手 {nHand} ボーンの大きさを骨の長さに合わせた" + (verbose ? $" ({string.Join(", ", handLog)})" : "");
             if (renamed.Count > 0)

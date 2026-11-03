@@ -60,6 +60,9 @@ namespace Hinata.BodyFit
         [Tooltip("衣装のボーンの位置・スケール・Scale Adjuster を、アバターの対応するボーンに揃える (Merge Armature の前に実行)")]
         public bool alignJoints = true;
 
+        [Tooltip("衣装の腕の向きをアバターに合わせる (T ポーズの衣装を A ポーズの素体に着せる場合など)。肩・上腕・前腕を回す")]
+        public bool alignArmPose = true;
+
         [Tooltip("アバター側の体型改変 (ボーンのスケールと MA Scale Adjuster) を衣装にも写す。" +
                  "衣装がもともとその素体に合っている (対応衣装) 場合に使う。" +
                  "非対応衣装では長さは関節の位置合わせ、太さは体型合わせで合わせるので、写すと二重に掛かる。" +
