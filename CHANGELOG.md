@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.6] - 2026-12-05
+- Hierarchy の右クリックメニューに「Body Fit → 衣装を着せる (Setup Outfit + Body Fitter)」「Body Fit → Body Fitter を追加」を追加 (Add Component を使わずに付けられる)
+- README に「はじめての方へ」を追加
+
 ## [0.1.5] - 2026-11-04
 - 関節合わせ: 腕の向き (肩・上腕・前腕) をアバターに合わせる (Align Arm Pose)。T ポーズの衣装を A ポーズの素体に着せると、袖が肘で折れ曲がっていた
 
